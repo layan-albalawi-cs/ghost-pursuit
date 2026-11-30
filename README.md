@@ -11,7 +11,7 @@ Five goal-based ghosts chase a moving player on connected 40x40 grids
 | `ghost_pursuit/grid.py` | Map generator (always connected), neighbours, Manhattan distance |
 | `ghost_pursuit/search.py` | `astar` and `bfs`; both return the path and unique expanded states |
 | `ghost_pursuit/agents.py` | `GhostAgent`: position, cached path, replan, step |
-| `ghost_pursuit/simulation.py` | Chase on a 100 ms tick; player moves every 3rd tick, ghosts every 4th; capture checked before exit |
+| `ghost_pursuit/simulation.py` | Chase on a 100 ms tick; player moves every 3rd tick, ghosts every 4th; capture checked before exit; a player/ghost swap of cells in one tick also counts as capture |
 | `ghost_pursuit/experiments.py` | Static A*-vs-BFS comparison and five-search latency (p95); writes CSVs |
 | `tests/` | Unit tests (path validity, A* = BFS length, unreachable goals, simulation rules) |
 | `run_demo.py` | One chase per density with each algorithm |

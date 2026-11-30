@@ -4,7 +4,7 @@ import unittest
 from ghost_pursuit.grid import generate_map, is_connected, open_cells, manhattan, neighbors
 from ghost_pursuit.search import astar, bfs
 from ghost_pursuit.agents import GhostAgent
-from ghost_pursuit.simulation import run_chase
+from ghost_pursuit.simulation import run_chase, caught
 
 DENSITIES = [0.10, 0.20, 0.30]
 
@@ -65,6 +65,18 @@ class TestAgentAndSimulation(unittest.TestCase):
         ghost.plan(g, (0, 3))
         self.assertEqual([ghost.step() for _ in range(3)], [(0, 1), (0, 2), (0, 3)])
         self.assertEqual(ghost.step(), (0, 3))
+
+    def test_caught_same_cell(self):
+        self.assertTrue(caught((0, 0), (0, 1), (0, 2), (0, 1)))
+
+    def test_caught_when_swapping_cells(self):
+        # player (0,0)->(0,1) while ghost (0,1)->(0,0): they cross, so it is a capture
+        self.assertTrue(caught((0, 0), (0, 1), (0, 1), (0, 0)))
+
+    def test_not_caught_when_apart(self):
+        self.assertFalse(caught((0, 0), (0, 1), (3, 3), (3, 2)))
+        # ghost stays still on the player's previous cell (player just left): no swap
+        self.assertFalse(caught((0, 0), (0, 1), (0, 0), (0, 0)))
 
     def test_chase_deterministic(self):
         g = generate_map(40, 0.2, seed=5)

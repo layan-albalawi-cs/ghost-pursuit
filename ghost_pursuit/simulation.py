@@ -16,6 +16,14 @@ PLAYER_EVERY = 3
 GHOST_EVERY = 4
 
 
+def caught(player_prev, player_now, ghost_prev, ghost_now) -> bool:
+    """True if the ghost occupies the player's cell, or if they swapped cells this tick
+    (player and ghost both moved and crossed each other)."""
+    if ghost_now == player_now:
+        return True
+    return ghost_now == player_prev and ghost_prev == player_now
+
+
 @dataclass
 class ChaseResult:
     outcome: str          # "captured", "escaped" or "timeout"
@@ -45,6 +53,8 @@ def run_chase(grid, algorithm="astar", n_ghosts=5, seed=None, max_ticks=2000) ->
 
     for tick in range(1, max_ticks + 1):
         moved = False
+        player_prev = player
+        ghost_prev = [g.pos for g in ghosts]
         if tick % PLAYER_EVERY == 0 and idx < len(player_path) - 1:
             idx += 1
             player = player_path[idx]
@@ -57,7 +67,8 @@ def run_chase(grid, algorithm="astar", n_ghosts=5, seed=None, max_ticks=2000) ->
                 g.plan(grid, player)
                 expanded += g.last_expanded
             replans += 1
-        if any(g.pos == player for g in ghosts):          # capture has priority
+        if any(caught(player_prev, player, gp, g.pos)      # capture (incl. swap) has priority
+               for g, gp in zip(ghosts, ghost_prev)):
             return ChaseResult("captured", tick, replans, expanded)
         if player == exit_cell:
             return ChaseResult("escaped", tick, replans, expanded)
