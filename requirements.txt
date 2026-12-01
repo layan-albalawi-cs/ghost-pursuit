@@ -1,1 +1,4 @@
-# Standard library only - no third-party packages required (Python 3.9+).
+# Runtime: Python 3.9+ (core project and tests use the standard library)
+# Plot generation dependencies:
+pandas>=2.0
+matplotlib>=3.7
