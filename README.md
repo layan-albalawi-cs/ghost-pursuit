@@ -2,122 +2,80 @@
 
 CS3081 Artificial Intelligence, Effat University (Fall 2026).
 
-This project compares Manhattan-heuristic A* with FIFO breadth-first search (BFS) on connected 40×40 four-neighbour grids with unit movement costs and 10%, 20%, and 30% wall densities. Five goal-based ghosts pursue a scripted player that follows a shortest path to an exit.
+## Setup and reproduction
 
-## Repository structure
-
-| Path | Purpose |
-|---|---|
-| `ghost_pursuit/grid.py` | Connected-grid generation, neighbours, and Manhattan distance |
-| `ghost_pursuit/search.py` | A* and BFS pathfinding; returns path and unique expanded-state count |
-| `ghost_pursuit/agents.py` | Ghost state, cached paths, replanning, and movement |
-| `ghost_pursuit/simulation.py` | 100 ms logical-clock pursuit simulation and capture rules |
-| `ghost_pursuit/experiments.py` | Static path/expansion comparison and five-search batch-latency benchmark |
-| `run_dynamic_experiments.py` | Reproducible dynamic/adversarial chase episodes; writes `results/dynamic_results.csv` |
-| `generate_plots.py` | Generates the three report plots from the committed static and latency CSV files |
-| `results/` | CSV benchmark outputs and generated plots |
-| `tests/` | Unit tests for grid, pathfinding, agents, and simulation rules |
-| `run_demo.py` | Small interactive-free chase demonstration |
-
-## Requirements
-
-- Python 3.9 or newer.
-- The core simulator and unit tests use the Python standard library.
-- Plot generation additionally requires `pandas` and `matplotlib`, listed in `requirements.txt`.
-
-Install the plotting dependencies with:
+Python 3.9+ for the core; pandas and matplotlib for plotting and the unified runner. Run from the repository root:
 
 ```bash
 python -m pip install -r requirements.txt
-```
-
-## Run and reproduce
-
-Run the unit tests and a short demo:
-
-```bash
 python -m unittest discover -s tests -v
 python run_demo.py
+python -u -m ghost_pursuit.run_all_unified
 ```
 
-Reproduce the static and five-ghost batch-latency benchmarks (the full report configuration is 100 maps × 5 pairs × 3 densities for static trials, and 10 maps × 10 target updates × 5 repeats × 3 densities × 2 algorithms for latency):
-
-```bash
-python -m ghost_pursuit.experiments --maps 100 --pairs 5 --latency-maps 10 --seed 42
-```
-
-Run the dynamic/adversarial chase experiment:
-
-```bash
-python run_dynamic_experiments.py
-```
-
-This script uses deterministic map and episode seeds and writes 180 data rows: 30 episodes × 3 densities × 2 algorithms. It prints capture rate, average ticks, average replans, and mean expanded states per episode for both A* and BFS. It expects to be run from the repository root.
-
-Generate the report figures from the benchmark CSV files:
+The unified command regenerates four CSV datasets and five figures, overwriting existing outputs. Timing will vary with hardware, runtime and load. To regenerate all five plots from existing CSVs without overwriting measurements:
 
 ```bash
 python generate_plots.py
 ```
 
-The three images are saved to `results/plots/`: `node_expansions.png`, `p95_latency.png`, and `execution_time.png`.
+## Implementation and experimental setup
 
-## Experimental setup
+- `grid.py`, `search.py`, `agents.py`, `simulation.py`, and `experiments.py` in `ghost_pursuit/` implement connected maps, A*/BFS, ghost agents, baseline pursuit and benchmarks.
+- `ghost_pursuit/run_all_unified.py` is the canonical experiment runner. `run_dynamic_experiments.py` is a legacy baseline-only runner; use the unified command for the final results.
+- Connected 40×40 four-neighbour grids; unit costs; 10%, 20%, 30% walls. 100 ms logical clock; player moves every 3 ticks and five ghosts every 4 ticks (33.3% higher player movement rate). Replan all ghosts on player movement. Capture precedes exit, including same-tick cell swaps.
+- Static: 100 maps × 5 pairs × 3 densities = 1,500 paired trials; map seed = 42 + int(d * 1000) * 100000 + m; pair seed = 42 + m.
+- Latency: 10 maps × 10 updates × 5 repetitions × 3 densities × 2 algorithms = 3,000 measurements; seed 42; each batch is five sequential searches, not full-system latency.
+- Dynamic: 30 episodes × 3 densities × 2 algorithms = 180 runs; map seed = 100 + int(d * 100) * 100 + ep; episode seed = ep.
+- Adversarial: 30 episodes × 3 densities × 2 player modes × 2 policies × 2 algorithms = 720 runs; map seed = 1000 + int(d * 100) * 100 + ep; episode seed = ep. Both suites use five ghosts and a 2,000-tick limit.
+- Scripted player follows a BFS shortest path to the exit; evasive player scores legal adjacent cells by ghost proximity and Manhattan exit distance, with seeded random noise. Direct ghosts target the current player position. Hybrid assigns two ghosts predictive targets when sufficiently distant (four-step scripted-route lookahead or exit-directed candidate for evasive mode); three pursue directly.
+- Original timing benchmark reported Python 3.12.3/Linux x86_64. Member 3 reported Python 3.13/Windows 11 for the replacement run; exact patch version and hardware remain unverified. Do not mix timing datasets.
 
-- Grid: connected 40×40, four-neighbour movement, unit step cost, and 10%, 20%, or 30% walls.
-- Correctness: unit tests check requested wall density, connectivity, A*/BFS shortest-path parity, legal paths, and same-cell/head-on cell-swap capture handling.
-- Static benchmark: 1,500 start-goal trials (100 maps × 5 pairs × 3 densities), seed 42.
-- Replanning latency: 3,000 timed batches (10 maps × 10 target updates × 5 repeats × 3 densities × 2 algorithms). Each batch runs five searches, one per ghost. The measurement is search wall-clock time, not rendering time.
-- Dynamic pursuit: 30 episodes per density per algorithm (180 algorithm-runs total across the three densities). The logical clock is 100 ms; the player moves every 3 ticks (300 ms), while ghosts move every 4 ticks (400 ms). A player-cell change triggers replanning for all five ghosts.
-- Runtime reported for the original benchmark data: Python 3.12.3 on Linux x86_64.
+## Results from committed CSV files
 
-## Results from the committed CSV files
+All 1,500 paired static trials matched shortest-path lengths.
 
-### Static optimality and node expansions
+| Density | A* mean nodes | BFS mean nodes | Reduction |
+|---|---:|---:|---:|
+| 10% | 162.43 | 706.44 | 77.01% |
+| 20% | 133.71 | 637.40 | 79.02% |
+| 30% | 157.37 | 546.71 | 71.22% |
 
-A* and BFS returned identical shortest-path lengths in all 1,500 static trials. A* reduced mean unique node expansions by:
+Five-search batch latency, p95 calculated with `statistics.quantiles(values, n=100)[94]` (exclusive convention):
 
-| Wall density | A* expansion reduction |
-|---:|---:|
-| 10% | 77.01% |
-| 20% | 79.02% |
-| 30% | 71.22% |
+| Density | A* p95 ms | BFS p95 ms | A* mean ms | BFS mean ms |
+|---|---:|---:|---:|---:|
+| 10% | 2.6679 | 5.2978 | 1.2415 | 3.1089 |
+| 20% | 2.2376 | 4.5056 | 1.1071 | 2.7483 |
+| 30% | 1.8601 | 3.4540 | 0.9409 | 2.1205 |
 
-### Five-ghost batch latency
+Baseline captures per 30 episodes:
 
-The values below are recomputed directly from `results/latency_results.csv` using the 95th percentile with linear interpolation (pandas `Series.quantile(0.95, interpolation="linear")`).
+| Density | A* | BFS | A* mean expanded | BFS mean expanded |
+|---|---:|---:|---:|---:|
+| 10% | 14 | 14 | 9,147 | 48,572 |
+| 20% | 15 | 16 | 7,936 | 47,030 |
+| 30% | 14 | 15 | 11,660 | 45,401 |
 
-| Wall density | A* p95 (ms) | BFS p95 (ms) | A* mean (ms) | BFS mean (ms) |
-|---:|---:|---:|---:|---:|
-| 10% | 3.99 | 6.82 | 1.75 | 3.87 |
-| 20% | 3.24 | 6.67 | 1.60 | 3.69 |
-| 30% | 2.84 | 5.62 | 1.53 | 3.08 |
+Adversarial captures per 30 episodes:
 
-**Important:** these CSV-derived p95 values differ from the p95 figures circulated in the team chat (3.51/2.88/2.58 ms for A*). Use one documented percentile convention and the same source CSV when finalizing the report and poster. The plots generated by `generate_plots.py` use the values in the table above.
+| Density | Player | Direct A* | Direct BFS | Hybrid A* | Hybrid BFS |
+|---|---|---:|---:|---:|---:|
+| 10% | Scripted | 15 | 14 | 17 | 17 |
+| 10% | Evasive | 14 | 15 | 14 | 15 |
+| 20% | Scripted | 12 | 13 | 13 | 14 |
+| 20% | Evasive | 21 | 22 | 21 | 21 |
+| 30% | Scripted | 21 | 21 | 21 | 21 |
+| 30% | Evasive | 27 | 27 | 27 | 27 |
 
-### Dynamic/adversarial pursuit
+All remaining episodes escaped; no timeouts in the committed baseline or adversarial data. A* reduces search work; capture counts differ by at most one per configuration. Hybrid improves some scripted-player outcomes, but is not universally superior. Capture-only duration and all-episode duration are separate metrics. Equal-cost tie-breaking is a possible explanation of outcome differences, not an independently tested mechanism.
 
-Capture counts are out of 30 episodes per algorithm and density. Expanded-state figures below are mean per episode (not totals across all 30 episodes).
+Four CSVs contain 5,400 records in total (static trials are paired comparisons). Figures in `results/plots/`: `node_expansions.png`, `p95_latency.png`, `execution_time.png`, `capture_rate.png`, `capture_rate_720.png`.
 
-| Density | A* captures | BFS captures | A* mean ticks | BFS mean ticks | A* mean expanded | BFS mean expanded | A* reduction in expanded states |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10% | 14/30 (46.7%) | 14/30 (46.7%) | 57.1 | 57.1 | 9,147 | 48,572 | 81.2% |
-| 20% | 15/30 (50.0%) | 16/30 (53.3%) | 61.8 | 60.8 | 7,936 | 47,030 | 83.1% |
-| 30% | 14/30 (46.7%) | 15/30 (50.0%) | 56.1 | 55.8 | 11,660 | 45,401 | 74.3% |
+## Limitations
 
-The supplied dynamic CSV contains 180 algorithm-runs (30 episodes × 3 densities × 2 algorithms). This is the count represented by the committed file; it should not be described as 720 experiments unless an additional dataset or run definition is provided.
-
-## Interpretation and limitations
-
-The static trials show that Manhattan A* preserves BFS shortest-path lengths while expanding substantially fewer states. The latency benchmark measures only five-search computation batches. In the dynamic simulation, A* reduces search work but does not materially improve capture rate because the ghost movement policy and scripted player policy are shared between algorithms.
-
-Limitations:
-
-- Ghosts independently pursue the player's current cell; there is no inter-agent communication or coordinated flanking.
-- The player follows a fixed shortest route to the exit rather than actively evading ghosts.
-- The environment is a static four-directional grid with uniform movement costs; no dynamic obstacles or rendering overhead are included.
-- Wall-clock latency varies with hardware, runtime, and system load. Compare runs under the same environment and percentile convention.
+Static grid, full observability, greedy single-step evasion, independent ghost planning with heuristic predictive targeting rather than full multi-agent coordination, and full replanning instead of incremental search. Capture rates are descriptive for sampled seeds; no causal mechanism or statistical significance is established. Search-batch latency below 100 ms does not establish full-system real-time performance.
 
 ## AI-assistance disclosure
 
-ChatGPT assisted with this update's experiment-script maintenance, plot-generation reproducibility, and README documentation. The project implementation and benchmark data remain the responsibility of the project team; reported results should be checked against the committed CSV files and reproduced using the commands above.
+The earlier core README reported Claude (Anthropic) assistance. Subsequent experiment-script maintenance, reproducibility, documentation and regression tests received ChatGPT assistance. Reported statistics are calculated from actual committed CSVs, not invented by an LLM. Team members must review the code and documentation, verify actual individual contributions, and comply with the course's 25% maximum AI-generated content policy before submitting. This disclosure is not a certification of compliance.
