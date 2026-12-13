@@ -36,3 +36,8 @@ Use `--maps 5 --latency-maps 2` for a fast trial run. The seed-42 results used f
 
 ## AI-assistance disclosure
 This code was written with the help of Claude (Anthropic) and reviewed by the team member responsible for it.
+
+## Links
+
+- **Code repository:** https://github.com/layan-albalawi-cs/ghost-pursuit
+- **Portfolio website:** https://sail-png.github.io/ghost-pursuit-portfolio/
